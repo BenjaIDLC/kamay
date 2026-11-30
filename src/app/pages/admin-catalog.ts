@@ -5,16 +5,8 @@ import { disabled, form, FormField, FormRoot, max, maxLength, min, pattern, requ
 import { firstValueFrom } from 'rxjs';
 import { Api, errorMessage, type AdminPart, type Category, type CategorySpecs, type ProfileId } from '../core/api';
 import { CatalogStore } from '../core/catalog-store';
+import { specLabels, type SpecKey } from '../shared/spec-labels';
 
-/** Especificaciones que se escriben como texto o número (los gráficos integrados son una casilla aparte). */
-const specLabels = {
-  socket: 'Socket', cores: 'Núcleos', threads: 'Hilos', watts: 'Potencia (W)', chipset: 'Chipset', formFactor: 'Formato de placa',
-  memoryType: 'Tipo de memoria', capacityGb: 'Capacidad (GB)', modules: 'Módulos', speedMts: 'Velocidad (MT/s)', vramGb: 'VRAM (GB)',
-  lengthMm: 'Largo (mm)', recommendedPsuWatts: 'Fuente recomendada (W)', interface: 'Interfaz', certification: 'Certificación',
-  formFactors: 'Formatos de placa admitidos', maxGpuLengthMm: 'Largo máximo de GPU (mm)', maxCoolerHeightMm: 'Altura máxima de cooler (mm)',
-  sockets: 'Sockets compatibles', heightMm: 'Altura (mm)',
-} as const;
-type SpecKey = keyof typeof specLabels;
 const textSpecs = new Set<string>(['socket', 'chipset', 'formFactor', 'memoryType', 'interface', 'certification']);
 const listSpecs = new Set<string>(['formFactors', 'sockets']);
 const profileIds: ProfileId[] = ['diseno', 'render_cpu', 'render_gpu', 'gaming'];
