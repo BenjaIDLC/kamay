@@ -19,6 +19,9 @@ import { stageNames, type Order } from '../core/api';
         <div class="notice notice--error" role="alert"><p>No se pudieron cargar los pedidos.</p></div>
       } @else if (orders.hasValue()) {
         @if (orders.value().orders.length) {
+          <div class="toolbar">
+            <a class="btn btn--primary btn--small" href="/api/reports/orders.xlsx" download>Exportar a Excel</a>
+          </div>
           <div class="table-wrap">
             <table>
               <caption class="visually-hidden">Pedidos creados</caption>
@@ -43,6 +46,7 @@ import { stageNames, type Order } from '../core/api';
     </div>
   `,
   styles: `
+    .toolbar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
     .table-wrap { overflow-x: auto; background: var(--surface); border-radius: var(--radius); }
     table { width: 100%; border-collapse: collapse; min-width: 560px; }
     th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); }

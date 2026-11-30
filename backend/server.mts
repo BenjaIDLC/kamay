@@ -12,6 +12,7 @@ import { InputError, parseConfiguration, validateConfiguration } from './compati
 import { advise, AdvisorError, verifyHistory, type Message } from './advisor.mjs';
 import { listBuilds } from './builds.mjs';
 import { NotFoundError, OrderRepository } from './orders.mjs';
+import { ordersWorkbook } from './reports.mjs';
 
 /**
  * Crea la aplicación Express con todas las rutas `/api` y el manejo de errores.
@@ -40,6 +41,12 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
   });
 
   app.get('/api/orders', (_req, res) => { res.json({ orders: orders.list() }); });
+  app.get('/api/reports/orders.xlsx', async (_req, res) => {
+    const names = Object.fromEntries(catalog().profiles().map(profile => [profile.id, profile.name]));
+    const file = await ordersWorkbook(orders.list(), names);
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .attachment(`kamay-pedidos-${new Date().toISOString().slice(0, 10)}.xlsx`).send(file);
+  });
   app.get('/api/orders/:id', (req, res) => { res.json(orders.get(req.params.id)); });
   app.post('/api/orders', (req, res) => { res.status(201).json(orders.create(req.body)); });
   app.post('/api/orders/:id/advance', (req, res) => { res.json(orders.advance(req.params.id)); });

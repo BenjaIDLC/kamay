@@ -170,7 +170,11 @@ export async function advise(messages: Message[], context: AdviceContext | null 
       throw new AdvisorError(429, code === 'insufficient_quota' || code === 'credit_balance_exhausted'
         ? 'La cuenta de IA del servidor no tiene créditos disponibles.' : 'La IA alcanzó su límite de uso. Reintenta en un momento.');
     }
-    if (!response.ok) throw new AdvisorError(502, 'La IA no está disponible. Puedes reintentar.');
+    if (!response.ok) {
+      const detail = await response.json().then(body => body?.error?.code ?? body?.error?.type ?? body?.error?.message, () => null);
+      console.error(`[asesor] OpenAI respondió ${response.status}: ${detail ?? 'sin detalle'}`);
+      throw new AdvisorError(502, 'La IA no está disponible. Puedes reintentar.');
+    }
     let data: { status?: string; output?: Output[] };
     try { data = await response.json(); } catch { throw new AdvisorError(502, 'Respuesta inválida de la IA.'); }
     if (data?.status !== 'completed' || !Array.isArray(data.output)) throw new AdvisorError(502, 'La IA no completó la respuesta. Puedes reintentar.');

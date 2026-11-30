@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import ExcelJS from 'exceljs';
 import { initialComponents } from '../dist/api/catalog.mjs';
 import { initialProfiles } from '../dist/api/profiles.mjs';
 import { initialBuilds } from '../dist/api/builds.mjs';
@@ -161,6 +162,23 @@ test('HTTP: orders revalidate, persist and advance through stages', () => withSe
   assert.equal((await (await fetch(`${base}/orders/${order.id}`)).json()).history.length, 5);
   assert.equal((await (await fetch(`${base}/orders`)).json()).orders.length, 1);
   assert.equal((await fetch(`${base}/orders/NOPE`)).status, 404);
+}));
+
+test('HTTP: the orders report downloads as an Excel workbook', () => withServer(async (base, post) => {
+  const order = await (await post('/orders', { componentIds: gaming, profileId: 'gaming', customer: { name: 'Ana', email: 'ana@example.com' } })).json();
+  const response = await fetch(`${base}/reports/orders.xlsx`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /spreadsheetml/);
+  assert.match(response.headers.get('content-disposition'), /kamay-pedidos-.*\.xlsx/);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(Buffer.from(await response.arrayBuffer()));
+  assert.deepEqual(book.worksheets.map(sheet => sheet.name), ['Resumen', 'Pedidos', 'Detalle']);
+  const row = book.getWorksheet('Pedidos').getRow(2);
+  assert.equal(row.getCell(1).value, order.id);
+  assert.equal(row.getCell(5).value, 'Gaming');
+  assert.equal(row.getCell(8).value, order.total);
+  assert.equal(book.getWorksheet('Detalle').rowCount, 1 + order.items.length);
+  assert.equal(book.getWorksheet('Resumen').getCell('B3').value, 1);
 }));
 
 test('HTTP: orders survive reopening the database file', async () => {
