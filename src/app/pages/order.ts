@@ -4,6 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Api, errorMessage, stageNames, type Order as OrderModel, type Stage } from '../core/api';
+import { AuthStore } from '../core/auth-store';
 import { CatalogStore } from '../core/catalog-store';
 
 const stages = Object.keys(stageNames) as Stage[];
@@ -20,7 +21,7 @@ const stages = Object.keys(stageNames) as Stage[];
       @if (order.isLoading() && !order.hasValue()) {
         <p role="status">Cargando pedido…</p>
       } @else if (order.error()) {
-        <div class="notice notice--error" role="alert"><p>No encontramos este pedido.</p><a routerLink="/pedidos">Ver todos los pedidos</a></div>
+        <div class="notice notice--error" role="alert"><p>No encontramos este pedido. Revisa el código.</p></div>
       } @else if (order.hasValue()) {
         @let o = order.value();
         <div class="layout">
@@ -36,16 +37,17 @@ const stages = Object.keys(stageNames) as Stage[];
               }
             </ol>
             <div class="notice small">
-              <p><strong>Demostración:</strong> las etapas se avanzan manualmente para mostrar el proceso. Nadie ensamblará ni entregará este equipo.</p>
+              <p><strong>Demostración:</strong> el administrador avanza las etapas manualmente para mostrar el proceso. Nadie ensamblará ni entregará este equipo.</p>
             </div>
             @if (error(); as message) { <p class="field-error" role="alert">{{ message }}</p> }
-            @if (o.stage !== 'entregado') {
+            @if (auth.isAdmin() && o.stage !== 'entregado') {
               <button type="button" class="btn btn--small" (click)="advance(o)" [disabled]="advancing()">Avanzar a «{{ names[next(o)] }}» (demo)</button>
             }
           </section>
           <section class="card" aria-labelledby="items-title">
             <h2 id="items-title" class="title">Detalle</h2>
             <p class="small muted">{{ o.customer.name }} · {{ o.customer.email }} · {{ o.createdAt | date: 'medium' }}</p>
+            <p class="small">{{ o.invoice.type === 'factura' ? 'Factura · RUC ' + o.invoice.ruc + ' · ' + o.invoice.businessName : 'Boleta' }} (simulada)</p>
             @if (catalog.profile(o.profileId); as profile) { <p class="small">Uso: {{ profile.name }}</p> }
             <ul class="items small">
               @for (item of o.items; track item.id) {
@@ -79,6 +81,7 @@ export default class Order {
   readonly id = input.required<string>();
   readonly nuevo = input<string>();
   protected readonly catalog = inject(CatalogStore);
+  protected readonly auth = inject(AuthStore);
   private readonly api = inject(Api);
   protected readonly order = httpResource<OrderModel>(() => `/api/orders/${encodeURIComponent(this.id())}`);
   protected readonly stages = stages;

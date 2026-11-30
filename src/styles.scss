@@ -95,6 +95,7 @@ img { max-width: 100%; display: block; }
 .btn--white { background: #fff; border-color: #fff; color: var(--ink); }
 .btn--white:hover { background: #ededf2; border-color: #ededf2; color: var(--ink); }
 .btn--light:hover { background: var(--on-dark); color: var(--dark); }
+.btn--block { width: 100%; }
 .btn--small { min-height: 40px; padding: 8px 16px; font-size: 0.85rem; }
 .btn[disabled], .btn[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
@@ -139,6 +140,8 @@ img { max-width: 100%; display: block; }
   padding: 10px 14px; min-height: 48px; width: 100%; border-radius: var(--radius-sm); border-width: 1.5px;
 }
 textarea.input { resize: vertical; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.925rem; }
+.check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
 .field-error { color: var(--block); font-size: 0.875rem; font-weight: 600; margin: 0; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }

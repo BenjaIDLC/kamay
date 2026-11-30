@@ -120,12 +120,32 @@ test('conflicts list blocking reasons per catalog product', () => {
   assert.equal(result.conflicts['coolermaster-q300l'].length, 1);
 });
 
+const ADMIN = { email: 'admin@kamay.test', password: 'admin-demo-123' };
+
 async function withServer(fn, db = openDatabase(':memory:')) {
+  Object.assign(process.env, { ADMIN_EMAIL: ADMIN.email, ADMIN_PASSWORD: ADMIN.password });
   const server = createApp(db).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  try { await fn(base, post); } finally { server.close(); }
+  try { await fn(base, post, db); } finally { server.close(); useCatalog(repository); }
+}
+
+/** Cliente HTTP que guarda la cookie de sesión, como un navegador. */
+function session(base) {
+  let cookie = '';
+  const send = async (method, path, body) => {
+    const response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', cookie },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = response.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    return response;
+  };
+  return {
+    cookie: () => cookie,
+    get: path => send('GET', path), post: (path, body) => send('POST', path, body ?? {}), put: (path, body) => send('PUT', path, body),
+    login: (credentials = ADMIN) => send('POST', '/auth/login', credentials),
+  };
 }
 
 test('HTTP: catalog, builds and input validation', () => withServer(async (base, post) => {
@@ -154,12 +174,16 @@ test('HTTP: orders revalidate, persist and advance through stages', () => withSe
   const order = await created.json();
   assert.equal(order.stage, 'pagado');
   assert.equal(order.items.length, 8);
+  assert.deepEqual(order.invoice, { type: 'boleta', ruc: null, businessName: null });
+  assert.equal(order.registered, false);
+  const admin = session(base);
+  assert.equal((await admin.login()).status, 200);
   const stages = [];
-  for (let i = 0; i < 4; i++) stages.push((await (await post(`/orders/${order.id}/advance`)).json()).stage);
+  for (let i = 0; i < 4; i++) stages.push((await (await admin.post(`/orders/${order.id}/advance`)).json()).stage);
   assert.deepEqual(stages, ['ensamblaje', 'control_calidad', 'enviado', 'entregado']);
-  assert.equal((await post(`/orders/${order.id}/advance`)).status, 400);
+  assert.equal((await admin.post(`/orders/${order.id}/advance`)).status, 400);
   assert.equal((await (await fetch(`${base}/orders/${order.id}`)).json()).history.length, 5);
-  assert.equal((await (await fetch(`${base}/orders`)).json()).orders.length, 1);
+  assert.equal((await (await admin.get('/orders')).json()).orders.length, 1);
   assert.equal((await fetch(`${base}/orders/NOPE`)).status, 404);
 }));
 
@@ -175,6 +199,100 @@ test('HTTP: orders survive reopening the database file', async () => {
     assert.equal(order.total, validate(gaming).total);
   }, openDatabase(file));
 });
+
+test('HTTP: accounts store only hashes and require accepting the privacy policy', () => withServer(async (base, _post, db) => {
+  const client = session(base);
+  const account = { name: 'Ana Pérez', email: 'Ana@Example.com', password: 'clave-segura-1' };
+  assert.equal((await client.post('/auth/register', account)).status, 400, 'sin aceptar la política');
+  assert.equal((await client.post('/auth/register', { ...account, password: 'corta', acceptPrivacy: true })).status, 400);
+  const registered = await client.post('/auth/register', { ...account, acceptPrivacy: true });
+  assert.equal(registered.status, 200);
+  assert.match(registered.headers.get('set-cookie'), /HttpOnly/i);
+  assert.equal((await registered.json()).user.email, 'ana@example.com');
+  assert.equal((await client.post('/auth/register', { ...account, acceptPrivacy: true })).status, 400, 'correo repetido');
+
+  const row = db.prepare("SELECT contrasena_hash, acepta_privacidad_en FROM usuario WHERE correo = 'ana@example.com'").get();
+  assert.match(row.contrasena_hash, /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
+  assert.ok(!row.contrasena_hash.includes(account.password));
+  assert.ok(row.acepta_privacidad_en);
+  const token = decodeURIComponent(client.cookie().split('=')[1]);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sesion WHERE token_hash = ?').get(token).n, 0, 'la base no guarda el token');
+
+  assert.equal((await (await client.get('/auth/me')).json()).user.name, 'Ana Pérez');
+  assert.equal((await client.post('/auth/logout')).status, 204);
+  assert.equal((await (await fetch(`${base}/auth/me`, { headers: { cookie: client.cookie() } })).json()).user, null);
+  assert.equal((await client.login({ email: account.email, password: 'otra-clave-1' })).status, 401);
+  assert.equal((await client.login({ email: 'ana@example.com', password: account.password })).status, 200);
+  assert.equal((await client.put('/account', { name: 'Ana', ruc: '12345678901', businessName: 'Ana SAC' })).status, 400, 'RUC inválido');
+  assert.equal((await client.put('/account', { name: 'Ana', ruc: '20123456789' })).status, 400, 'RUC sin razón social');
+  const profile = await (await client.put('/account', { name: 'Ana', phone: '+51 987 654 321', ruc: '20123456789', businessName: 'Ana SAC' })).json();
+  assert.deepEqual([profile.user.ruc, profile.user.businessName, profile.user.role], ['20123456789', 'Ana SAC', 'cliente']);
+}));
+
+test('HTTP: roles limit order management and the catalog to the administrator', () => withServer(async (base, post) => {
+  const order = await (await post('/orders', { componentIds: gaming, customer: { name: 'Invitado', email: 'inv@example.com' } })).json();
+  assert.equal((await fetch(`${base}/orders`)).status, 401);
+  assert.equal((await post(`/orders/${order.id}/advance`)).status, 401);
+  const client = session(base);
+  await client.post('/auth/register', { name: 'Luis', email: 'luis@example.com', password: 'clave-segura-2', acceptPrivacy: true });
+  for (const response of [await client.get('/orders'), await client.post(`/orders/${order.id}/advance`), await client.get('/admin/components'),
+    await client.post('/admin/components', {}), await client.put('/admin/components/ryzen7-9700x/active', { active: false })]) {
+    assert.equal(response.status, 403);
+  }
+  assert.equal((await fetch(`${base}/orders/${order.id}`)).status, 200, 'el seguimiento por código sigue siendo público');
+  const admin = session(base);
+  assert.equal((await (await admin.login()).json()).user.role, 'administrador');
+  assert.equal((await admin.get('/orders')).status, 200);
+}));
+
+test('HTTP: my orders and invoices with RUC', () => withServer(async (base, post) => {
+  const client = session(base);
+  await client.post('/auth/register', { name: 'Eva', email: 'eva@example.com', password: 'clave-segura-3', acceptPrivacy: true });
+  const customer = { name: 'Eva', email: 'eva@example.com' };
+  assert.equal((await client.post('/orders', { componentIds: gaming, customer, invoice: { type: 'factura', ruc: '20123456789' } })).status, 400);
+  assert.equal((await client.post('/orders', { componentIds: gaming, customer, invoice: { type: 'factura', ruc: '123', businessName: 'X' } })).status, 400);
+  const invoice = { type: 'factura', ruc: '20123456789', businessName: 'Eva Estudio SAC' };
+  const mine = await (await client.post('/orders', { componentIds: gaming, customer, invoice })).json();
+  assert.deepEqual(mine.invoice, invoice);
+  assert.equal(mine.registered, true);
+  await post('/orders', { componentIds: gaming, customer: { name: 'Otro', email: 'otro@example.com' } });
+  assert.deepEqual((await (await client.get('/account/orders')).json()).orders.map(order => order.id), [mine.id]);
+  assert.equal((await fetch(`${base}/account/orders`)).status, 401);
+}));
+
+test('HTTP: the administrator creates, edits and deactivates components and the engine uses them', () => withServer(async (base) => {
+  const admin = session(base);
+  await admin.login();
+  const ryzen = { id: 'ryzen5-9600x-test', category: 'cpu', brand: 'AMD', name: 'Ryzen 5 9600X (prueba)', price: 900, uses: ['gaming'],
+    rationale: '6 núcleos Zen 5 para juegos.', specs: { socket: 'AM5', cores: 6, threads: 12, watts: 88, integratedGraphics: true } };
+  const { socket: _, ...noSocket } = ryzen.specs;
+  assert.equal((await admin.post('/admin/components', { ...ryzen, specs: noSocket })).status, 400, 'falta una especificación del motor');
+  assert.equal((await admin.post('/admin/components', { ...ryzen, id: 'Mal ID' })).status, 400);
+  assert.equal((await admin.post('/admin/components', { ...ryzen, price: -5 })).status, 400);
+  assert.equal((await admin.post('/admin/components', { ...ryzen, name: 'Ryzen 5 9600X' })).status, 400, 'nombre repetido');
+  ryzen.name = 'Ryzen 5 9600X (prueba)';
+  assert.equal((await admin.post('/admin/components', ryzen)).status, 201);
+  assert.equal((await admin.post('/admin/components', ryzen)).status, 400, 'identificador repetido');
+
+  const withRyzen = swap(gaming, 'ryzen7-9800x3d', ryzen.id);
+  const validate = async ids => (await fetch(`${base}/configurations/validate`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ componentIds: ids }) })).json();
+  const before = await validate(withRyzen);
+  assert.equal(before.status, 'valida');
+  assert.equal((await admin.put(`/admin/components/${ryzen.id}`, { ...ryzen, price: 1000, specs: { ...ryzen.specs, socket: 'LGA1851' } })).status, 200);
+  const after = await validate(withRyzen);
+  assert.equal(after.total, before.total + 100);
+  assert.equal(after.checks.find(c => c.id === 'socket').status, 'bloqueo', 'el motor usa el socket editado');
+  assert.equal((await admin.put(`/admin/components/${ryzen.id}`, { ...ryzen, category: 'gpu' })).status, 400);
+
+  assert.equal((await admin.put('/admin/components/rtx5070-msi-ventus/active', { active: false })).status, 204);
+  const publicCatalog = await (await fetch(`${base}/catalog`)).json();
+  assert.ok(!publicCatalog.components.some(part => part.id === 'rtx5070-msi-ventus'));
+  assert.ok(!(await (await fetch(`${base}/builds`)).json()).builds.some(build => build.id === 'kamay-gaming'));
+  const adminList = (await (await admin.get('/admin/components')).json()).components;
+  assert.equal(adminList.find(part => part.id === 'rtx5070-msi-ventus').active, false);
+  assert.equal((await admin.put('/admin/components/nope/active', { active: true })).status, 400);
+}));
 
 test('advisor runs tools against the real catalog and returns the validated proposal', async () => {
   process.env.OPENAI_API_KEY = 'test';

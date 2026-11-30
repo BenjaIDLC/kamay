@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { requireAdmin, requireUser } from './core/auth-store';
 
 export const routes: Routes = [
   { path: '', title: 'Kamay · Computadoras armadas para lo que haces', loadComponent: () => import('./pages/home') },
@@ -7,7 +8,11 @@ export const routes: Routes = [
   { path: 'configurador', title: 'Arma tu equipo · Kamay', loadComponent: () => import('./pages/configurator') },
   { path: 'asesor', title: 'Asesor IA · Kamay', loadComponent: () => import('./pages/advisor') },
   { path: 'pedido', title: 'Finalizar pedido · Kamay', loadComponent: () => import('./pages/checkout') },
-  { path: 'pedidos', title: 'Pedidos · Kamay', loadComponent: () => import('./pages/orders') },
+  { path: 'pedidos', title: 'Pedidos · Kamay', canActivate: [requireAdmin], loadComponent: () => import('./pages/orders') },
   { path: 'pedidos/:id', title: 'Seguimiento de pedido · Kamay', loadComponent: () => import('./pages/order') },
+  { path: 'ingresar', title: 'Ingresar · Kamay', loadComponent: () => import('./pages/login') },
+  { path: 'registro', title: 'Crear cuenta · Kamay', loadComponent: () => import('./pages/register') },
+  { path: 'cuenta', title: 'Mi cuenta · Kamay', canActivate: [requireUser], loadComponent: () => import('./pages/account') },
+  { path: 'privacidad', title: 'Política de privacidad · Kamay', loadComponent: () => import('./pages/privacy') },
   { path: '**', redirectTo: '' },
 ];

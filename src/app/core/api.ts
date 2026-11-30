@@ -77,10 +77,35 @@ export interface Build {
 
 export type Stage = 'pagado' | 'ensamblaje' | 'control_calidad' | 'enviado' | 'entregado';
 
+export type Role = 'cliente' | 'administrador';
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  phone: string | null;
+  ruc: string | null;
+  businessName: string | null;
+  role: Role;
+}
+
+export interface Invoice {
+  type: 'boleta' | 'factura';
+  ruc: string | null;
+  businessName: string | null;
+}
+
+/** Componente en la vista del administrador: incluye los desactivados. */
+export interface AdminPart extends Part {
+  active: boolean;
+}
+
 export interface Order {
   id: string;
   createdAt: string;
   customer: { name: string; email: string };
+  invoice: Invoice;
+  registered: boolean;
   profileId: ProfileId | null;
   componentIds: string[];
   items: { id: string; category: Category; name: string; price: number }[];
@@ -146,11 +171,40 @@ export class Api {
     return this.http.get<Order>(`/api/orders/${encodeURIComponent(id)}`);
   }
 
-  createOrder(input: ConfigurationInput & { customer: { name: string; email: string } }) {
+  createOrder(input: ConfigurationInput & { customer: { name: string; email: string }; invoice: Invoice }) {
     return this.http.post<Order>('/api/orders', input);
   }
 
   advanceOrder(id: string) {
     return this.http.post<Order>(`/api/orders/${encodeURIComponent(id)}/advance`, {});
+  }
+
+  me() {
+    return this.http.get<{ user: User | null }>('/api/auth/me');
+  }
+
+  register(input: { name: string; email: string; password: string; acceptPrivacy: boolean }) {
+    return this.http.post<{ user: User }>('/api/auth/register', input);
+  }
+
+  login(input: { email: string; password: string }) {
+    return this.http.post<{ user: User }>('/api/auth/login', input);
+  }
+
+  logout() {
+    return this.http.post<void>('/api/auth/logout', {});
+  }
+
+  updateProfile(input: { name: string; phone: string; ruc: string; businessName: string }) {
+    return this.http.put<{ user: User }>('/api/account', input);
+  }
+
+  saveComponent(part: Omit<Part, 'specs'> & { specs: Record<string, unknown> }, editing: boolean) {
+    return editing ? this.http.put<Part>(`/api/admin/components/${encodeURIComponent(part.id)}`, part)
+      : this.http.post<Part>('/api/admin/components', part);
+  }
+
+  setComponentActive(id: string, active: boolean) {
+    return this.http.put<void>(`/api/admin/components/${encodeURIComponent(id)}/active`, { active });
   }
 }

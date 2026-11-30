@@ -12,19 +12,60 @@ import { InputError, parseConfiguration, validateConfiguration } from './compati
 import { advise, AdvisorError, verifyHistory, type Message } from './advisor.mjs';
 import { listBuilds } from './builds.mjs';
 import { NotFoundError, OrderRepository } from './orders.mjs';
+import { AccountRepository, ForbiddenError, SESSION_DAYS, UnauthorizedError, type User } from './accounts.mjs';
+
+/** Nombre de la cookie de sesión. */
+const SESSION_COOKIE = 'kamay_session';
 
 /**
  * Crea la aplicación Express con todas las rutas `/api` y el manejo de errores.
  * @param db - Base de datos; por defecto `data/kamay.db` (o `DB_FILE`). Los tests pasan una base en memoria.
  */
 export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE'] ?? 'data/kamay.db')) {
-  useCatalog(new CatalogRepository(db));
+  const catalogRepository = new CatalogRepository(db);
+  useCatalog(catalogRepository);
   const orders = new OrderRepository(db);
+  const accounts = new AccountRepository(db);
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (ADMIN_EMAIL && ADMIN_PASSWORD) accounts.ensureAdmin(ADMIN_EMAIL, ADMIN_PASSWORD);
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', true);
   app.use(express.json({ limit: '32kb' }));
-  const adviceLimit = rateLimit(20, 10 * 60_000);
+  const adviceLimit = rateLimit(20, 10 * 60_000, 'Enviaste demasiados mensajes. Espera unos minutos e inténtalo de nuevo.');
+  const authLimit = rateLimit(10, 10 * 60_000, 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.');
+
+  // Sesión: la cookie httpOnly lleva un token aleatorio; el usuario queda en res.locals.user (o null si es invitado).
+  app.use((req, res, next) => {
+    res.locals['user'] = accounts.userForToken(readCookie(req, SESSION_COOKIE));
+    next();
+  });
+  const user = (res: express.Response) => res.locals['user'] as User | null;
+  const requireUser: express.RequestHandler = (_req, res, next) => {
+    if (!user(res)) throw new UnauthorizedError('Inicia sesión para continuar.');
+    next();
+  };
+  const requireAdmin: express.RequestHandler = (_req, res, next) => {
+    if (!user(res)) throw new UnauthorizedError('Inicia sesión para continuar.');
+    if (user(res)!.role !== 'administrador') throw new ForbiddenError('Solo el administrador puede hacer esto.');
+    next();
+  };
+  const startSession = (req: express.Request, res: express.Response, account: User) => {
+    res.cookie(SESSION_COOKIE, accounts.createSession(account.id), {
+      httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/', maxAge: SESSION_DAYS * 86_400_000 });
+    res.json({ user: account });
+  };
+
+  app.post('/api/auth/register', authLimit, (req, res) => { startSession(req, res, accounts.register(req.body)); });
+  app.post('/api/auth/login', authLimit, (req, res) => { startSession(req, res, accounts.authenticate(req.body)); });
+  app.post('/api/auth/logout', (req, res) => {
+    accounts.deleteSession(readCookie(req, SESSION_COOKIE));
+    res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
+    res.status(204).end();
+  });
+  app.get('/api/auth/me', (_req, res) => { res.json({ user: user(res) }); });
+  app.put('/api/account', requireUser, (req, res) => { res.json({ user: accounts.updateProfile(user(res)!.id, req.body) }); });
+  app.get('/api/account/orders', requireUser, (_req, res) => { res.json({ orders: orders.listByUser(user(res)!.id) }); });
 
   app.get('/api/catalog', (_req, res) => {
     res.json({ currency: 'PEN', categories: categories.map(id => ({ id, name: categoryNames[id] })),
@@ -39,10 +80,20 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
     res.json(validateConfiguration(parseConfiguration(req.body)));
   });
 
-  app.get('/api/orders', (_req, res) => { res.json({ orders: orders.list() }); });
+  // El seguimiento por código es público (RF-18); listar y avanzar etapas es solo del administrador (RF-31).
+  app.get('/api/orders', requireAdmin, (_req, res) => { res.json({ orders: orders.list() }); });
   app.get('/api/orders/:id', (req, res) => { res.json(orders.get(req.params.id)); });
-  app.post('/api/orders', (req, res) => { res.status(201).json(orders.create(req.body)); });
-  app.post('/api/orders/:id/advance', (req, res) => { res.json(orders.advance(req.params.id)); });
+  app.post('/api/orders', (req, res) => { res.status(201).json(orders.create(req.body, user(res))); });
+  app.post('/api/orders/:id/advance', requireAdmin, (req, res) => { res.json(orders.advance(String(req.params['id']))); });
+
+  app.get('/api/admin/components', requireAdmin, (_req, res) => { res.json({ components: catalogRepository.adminComponents() }); });
+  app.post('/api/admin/components', requireAdmin, (req, res) => { res.status(201).json(catalogRepository.saveComponent(req.body)); });
+  app.put('/api/admin/components/:id', requireAdmin, (req, res) => { res.json(catalogRepository.saveComponent(req.body, String(req.params['id']))); });
+  app.put('/api/admin/components/:id/active', requireAdmin, (req, res) => {
+    if (typeof req.body?.active !== 'boolean') throw new InputError('Indica active: true o false.');
+    catalogRepository.setActive(String(req.params['id']), req.body.active);
+    res.status(204).end();
+  });
 
   app.post('/api/advice', adviceLimit, async (req, res) => {
     const messages: unknown = req.body?.messages;
@@ -70,6 +121,8 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (error instanceof InputError) { res.status(400).json({ error: error.message }); return; }
     if (error instanceof NotFoundError) { res.status(404).json({ error: error.message }); return; }
+    if (error instanceof UnauthorizedError) { res.status(401).json({ error: error.message }); return; }
+    if (error instanceof ForbiddenError) { res.status(403).json({ error: error.message }); return; }
     const status = error && typeof error === 'object' && 'status' in error ? error.status : 500;
     if (status === 400 || status === 413) { res.status(status).json({ error: status === 413 ? 'Solicitud demasiado grande.' : 'JSON inválido.' }); return; }
     console.error(error);
@@ -78,12 +131,23 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
   return app;
 }
 
+/** Lee una cookie de la petición sin dependencias externas. */
+function readCookie(req: express.Request, name: string): string | undefined {
+  for (const pair of (req.headers.cookie ?? '').split(';')) {
+    const [key, ...value] = pair.trim().split('=');
+    if (key === name) return decodeURIComponent(value.join('='));
+  }
+  return undefined;
+}
+
 /**
- * Limita las peticiones por IP en una ventana de tiempo (en memoria). Protege el gasto en OpenAI de una URL pública.
+ * Limita las peticiones por IP en una ventana de tiempo (en memoria). Protege el gasto en OpenAI de una URL pública
+ * y frena los intentos de adivinar contraseñas.
  * @param max - Peticiones permitidas por ventana.
  * @param windowMs - Duración de la ventana en milisegundos.
+ * @param message - Error que se responde con HTTP 429.
  */
-function rateLimit(max: number, windowMs: number): express.RequestHandler {
+function rateLimit(max: number, windowMs: number, message: string): express.RequestHandler {
   const hits = new Map<string, { count: number; reset: number }>();
   return (req, res, next) => {
     const now = Date.now();
@@ -97,7 +161,7 @@ function rateLimit(max: number, windowMs: number): express.RequestHandler {
     }
     if (++entry.count > max) {
       res.set('Retry-After', String(Math.ceil((entry.reset - now) / 1000)));
-      res.status(429).json({ error: 'Enviaste demasiados mensajes. Espera unos minutos e inténtalo de nuevo.' });
+      res.status(429).json({ error: message });
       return;
     }
     next();

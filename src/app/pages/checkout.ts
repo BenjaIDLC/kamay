@@ -116,7 +116,7 @@ export default class Checkout {
     this.submitting.set(true);
     this.error.set(null);
     try {
-      const order = await firstValueFrom(this.api.createOrder({ ...this.store.input(), customer }));
+      const order = await firstValueFrom(this.api.createOrder({ ...this.store.input(), customer, invoice: { type: 'boleta', ruc: null, businessName: null } }));
       this.store.reset();
       await this.router.navigate(['/pedidos', order.id], { queryParams: { nuevo: 1 } });
     } catch (error) {
