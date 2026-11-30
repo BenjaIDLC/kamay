@@ -12,6 +12,7 @@ import { InputError, parseConfiguration, validateConfiguration } from './compati
 import { advise, AdvisorError, verifyHistory, type Message } from './advisor.mjs';
 import { listBuilds } from './builds.mjs';
 import { NotFoundError, OrderRepository } from './orders.mjs';
+import { ordersWorkbook } from './reports.mjs';
 import { AccountRepository, ForbiddenError, SESSION_DAYS, UnauthorizedError, type User } from './accounts.mjs';
 
 /** Nombre de la cookie de sesión. */
@@ -80,8 +81,14 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
     res.json(validateConfiguration(parseConfiguration(req.body)));
   });
 
-  // El seguimiento por código es público (RF-18); listar y avanzar etapas es solo del administrador (RF-31).
+  // El seguimiento por código es público (RF-18); listar, exportar y avanzar etapas es solo del administrador (RF-31).
   app.get('/api/orders', requireAdmin, (_req, res) => { res.json({ orders: orders.list() }); });
+  app.get('/api/reports/orders.xlsx', requireAdmin, async (_req, res) => {
+    const names = Object.fromEntries(catalog().profiles().map(profile => [profile.id, profile.name]));
+    const file = await ordersWorkbook(orders.list(), names);
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .attachment(`kamay-pedidos-${new Date().toISOString().slice(0, 10)}.xlsx`).send(file);
+  });
   app.get('/api/orders/:id', (req, res) => { res.json(orders.get(req.params.id)); });
   app.post('/api/orders', (req, res) => { res.status(201).json(orders.create(req.body, user(res))); });
   app.post('/api/orders/:id/advance', requireAdmin, (req, res) => { res.json(orders.advance(String(req.params['id']))); });

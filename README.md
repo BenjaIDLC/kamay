@@ -40,3 +40,4 @@ npm run api:test:live       # conversación real con OpenAI (consume créditos)
 | POST | `/api/configurations/validate` | `{ componentIds, profileId, budget }` → estado, comprobaciones, total y conflictos por producto |
 | POST | `/api/advice` | `{ messages, context? }` → respuesta de la IA y propuesta validada |
 | GET/POST | `/api/orders`, `/api/orders/:id`, `/api/orders/:id/advance` | Pedidos simulados |
+| GET | `/api/reports/orders.xlsx` | Reporte de pedidos en Excel (hojas Resumen, Pedidos y Detalle), generado con ExcelJS |

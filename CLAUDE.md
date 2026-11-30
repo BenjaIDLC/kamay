@@ -18,9 +18,10 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
 ## Estado actual
 
 - Funciona de punta a punta: Inicio (hero rotativo) → Equipos → Componentes → Configurador → Checkout con pago simulado → Seguimiento del pedido. Además, Asesor IA y gestión de pedidos (`/pedidos`).
-- `npm run api:test` cubre motor, base de datos, API, pedidos y asesor con un proveedor simulado (19 tests).
+- `npm run api:test` cubre motor, base de datos, API, pedidos y asesor con un proveedor simulado (20 tests).
 - OpenAI con créditos cargados: `npm run api:test:live` pasa (conversación de 3 turnos, unos centavos por corrida). Con `ADVISOR_DEBUG=1` se registran las llamadas a herramientas.
 - Asesor: `search_catalog` no filtra por uso (devuelve `suggestedFor`), y el cliente reenvía la última propuesta (`proposal` en `/api/advice`) para que el modelo conozca sus IDs; sin eso, el modelo gastaba las 8 rondas buscando piezas.
+- Reporte en Excel: `GET /api/reports/orders.xlsx` ([backend/reports.mts](backend/reports.mts), con ExcelJS, el equivalente de Apache POI) con hojas Resumen, Pedidos y Detalle; botón «Exportar a Excel» en `/pedidos`. Cubre el punto 10.7 de la plantilla del informe final.
 - Página Equipos rediseñada: 2 tarjetas por fila, tabla con las 8 piezas en orden fijo ("Gráficos integrados" si no hay GPU) y botones a todo el ancho.
 
 ## Presentación (en curso)
