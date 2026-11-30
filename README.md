@@ -22,6 +22,8 @@ npm run api:start           # API en http://127.0.0.1:3000
 npm start                   # App en http://localhost:4200 (redirige /api a la API)
 ```
 
+Para entrar como administrador (catálogo y pedidos), define `ADMIN_EMAIL` y `ADMIN_PASSWORD` en `.env` y reinicia la API: la cuenta se crea al arrancar. Los clientes se registran en `/registro`; también se puede comprar como invitado.
+
 Sin `OPENAI_API_KEY` todo funciona salvo el chat, que muestra un error recuperable. Las respuestas del asesor van firmadas; si reinicias la API sin `ADVISOR_SECRET`, empieza una conversación nueva.
 
 ## Pruebas
@@ -29,6 +31,7 @@ Sin `OPENAI_API_KEY` todo funciona salvo el chat, que muestra un error recuperab
 ```bash
 npm run api:test            # motor, base de datos, API, pedidos y asesor con un proveedor simulado
 npm run api:test:live       # conversación real con OpenAI (consume créditos)
+npm run api:eval            # evaluación del asesor: 20 casos con rúbrica (consume créditos); escribe docs/informe/evaluacion-asesor.md
 ```
 
 ## Endpoints
@@ -39,5 +42,10 @@ npm run api:test:live       # conversación real con OpenAI (consume créditos)
 | GET | `/api/builds?profileId=&budget=` | Equipos base validados |
 | POST | `/api/configurations/validate` | `{ componentIds, profileId, budget }` → estado, comprobaciones, total y conflictos por producto |
 | POST | `/api/advice` | `{ messages, context? }` → respuesta de la IA y propuesta validada |
-| GET/POST | `/api/orders`, `/api/orders/:id`, `/api/orders/:id/advance` | Pedidos simulados |
-| GET | `/api/reports/orders.xlsx` | Reporte de pedidos en Excel (hojas Resumen, Pedidos y Detalle), generado con ExcelJS |
+| POST | `/api/orders` | Crea un pedido (invitado o con sesión), con boleta o factura |
+| GET | `/api/orders/:id` | Seguimiento por código (público) |
+| GET/POST | `/api/orders`, `/api/orders/:id/advance` | Listar pedidos y avanzar etapas (administrador) |
+| GET | `/api/reports/orders.xlsx` | Reporte de pedidos en Excel (hojas Resumen, Pedidos y Detalle), generado con ExcelJS (administrador) |
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` · GET `/api/auth/me` | Cuentas; la sesión va en una cookie httpOnly |
+| PUT · GET | `/api/account` · `/api/account/orders` | Perfil (nombre, teléfono, RUC) y «Mis pedidos» |
+| GET/POST/PUT | `/api/admin/components`, `/api/admin/components/:id`, `/api/admin/components/:id/active` | Gestión del catálogo (administrador) |

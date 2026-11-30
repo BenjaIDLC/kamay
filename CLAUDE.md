@@ -17,8 +17,15 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
 
 ## Estado actual
 
-- Funciona de punta a punta: Inicio (hero rotativo) → Equipos → Componentes → Configurador → Checkout con pago simulado → Seguimiento del pedido. Además, Asesor IA y gestión de pedidos (`/pedidos`).
-- `npm run api:test` cubre motor, base de datos, API, pedidos y asesor con un proveedor simulado (20 tests).
+- Funciona de punta a punta: Inicio (hero rotativo) → Equipos → Componentes (con comparador) → Configurador → Checkout (boleta o factura, pago simulado) → Seguimiento del pedido. Además, Asesor IA, cuentas y panel de administración.
+- **Los 33 RF del informe están implementados** (30/11/2026), incluidas las fases B, C y D:
+  - Cuentas ([backend/accounts.mts](backend/accounts.mts)): registro con aceptación de la política de privacidad (`/privacidad`), login, logout y perfil con RUC y razón social en `/cuenta`, que también muestra «Mis pedidos». Contraseñas con scrypt y sal; sesión en una cookie httpOnly `kamay_session` y en la base solo el hash SHA-256 del token; 10 intentos cada 10 min en login y registro.
+  - Roles: listar pedidos, avanzar etapas, exportar el Excel y gestionar el catálogo son solo del administrador (401/403). El seguimiento por código sigue público. El administrador se crea al arrancar con `ADMIN_EMAIL` y `ADMIN_PASSWORD`; no hay registro público de administradores.
+  - Checkout: boleta o factura (RUC de 11 dígitos que empieza por 10, 15, 17 o 20, y razón social); con sesión se completa con el perfil.
+  - Panel del catálogo en `/admin/catalogo`: crear, editar y desactivar; valida las specs que el motor necesita por categoría (`categorySpecs` en `catalog-repository.mts`) y recarga el catálogo.
+  - Comparador en `/comparar?ids=a,b,c`: hasta 3 componentes de la misma categoría (`CompareStore`); se eligen con el botón «Comparar» de cada tarjeta.
+- `npm run api:test` cubre motor, base de datos, API, pedidos, cuentas, roles, catálogo, reporte y asesor con un proveedor simulado (24 tests).
+- `.section` usa `padding-block`: antes anulaba el margen lateral de `.container` cuando iban juntas.
 - OpenAI con créditos cargados: `npm run api:test:live` pasa (conversación de 3 turnos, unos centavos por corrida). Con `ADVISOR_DEBUG=1` se registran las llamadas a herramientas.
 - Asesor: `search_catalog` no filtra por uso (devuelve `suggestedFor`), y el cliente reenvía la última propuesta (`proposal` en `/api/advice`) para que el modelo conozca sus IDs; sin eso, el modelo gastaba las 8 rondas buscando piezas.
 - Reporte en Excel: `GET /api/reports/orders.xlsx` ([backend/reports.mts](backend/reports.mts), con ExcelJS, el equivalente de Apache POI) con hojas Resumen, Pedidos y Detalle; botón «Exportar a Excel» en `/pedidos`. Cubre el punto 10.7 de la plantilla del informe final.
@@ -39,7 +46,7 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
 - Enfoque: "construcción hacia atrás" de la planificación a partir del repo. El informe anterior (MySQL de 19 tablas, 7 herramientas, Claude API, 46 RF/25 RNF) prometía más; se reescribe para que coincida con el código, sin columnas de estado ni "prioridad MVP": lo que sobra se borra.
 - Se sigue la numeración del informe original (8 Inicio, 9 Planificación, 9.4 Datos…), sección por sección, en formato "lo que teníamos → lo que hay → lo que sugiero". Las secciones sin cambios se copian del Word.
 - Requerimientos: 26 RF y 18 RNF reescritos sobre el producto, más RF-27 a 33 que el usuario quiere recuperar (cuentas y roles cliente/administrador, perfil con RUC, comparador de hasta 3 componentes, CRUD de catálogo). Decidido: compra como invitado, boleta o factura (con RUC), sin recuperación de contraseña, y solo los roles cliente y administrador.
-- La evaluación del asesor (OE5) se mantiene como RNF con metas; falta definir los casos y la rúbrica, y ejecutarla.
+- La evaluación del asesor (OE5, RNF-19) está hecha: `npm run api:eval` ([backend/advisor.eval.mjs](backend/advisor.eval.mjs)) corre 20 casos con el modelo real y una rúbrica automática, y escribe [docs/informe/evaluacion-asesor.md](docs/informe/evaluacion-asesor.md). En la 1.ª corrida (30/11/2026, gpt-5-mini) se cumplieron las 4 metas, todas al 100 %. Fallas de calidad que la rúbrica no detecta y que el usuario aceptó: con presupuesto muy bajo propone el equipo base completo (p. ej. S/ 9120 para S/ 3000), llama «recomendada» una configuración que el motor no recomienda, no reconoce «Kamay Arena» al buscar en el catálogo y muestra `render_cpu` (DEF-07). Es una sola corrida y el modelo no es determinista.
 - Base de datos: SQLite en lugar de MongoDB (sin servidor, funciona sin internet y es coherente con el diseño relacional evaluado antes). Fase A implementada: 13 tablas, specs como columnas, y los pedidos de prueba de `orders.json` se descartaron. Puntos 1–9 y 11 del informe aprobados.
 - Mediciones del RNF-01 (build de producción con gzip): validación en la API con p95 de 6 ms; cambio de pieza hasta ver el resultado, ~70 ms; páginas en ~0,3 s sin limitar la red y ~2,3 s con 4G lento + CPU 4x.
 - TSDoc en `backend/` y `src/app/core/`; `npm run docs` genera la documentación con TypeDoc en `dist/docs`.
@@ -89,7 +96,7 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
 - **Base de datos SQLite** (`node:sqlite`, requiere Node ≥ 22.13) en `data/kamay.db` (ignorado por git), con el esquema en [backend/schema.sql](backend/schema.sql): 13 tablas, ya incluidas las de usuarios, sesiones y comprobante. Al arrancar se aplica el esquema y, si la base está vacía, se cargan los datos iniciales de `catalog.mts`, `profiles.mts` y `builds.mts`.
   - Patrón repositorio: `CatalogRepository` mantiene el catálogo en memoria (hay que llamar a `reload()` después de modificarlo) y `useCatalog()`/`catalog()` lo exponen al motor. `OrderRepository` guarda cada pedido en una transacción. Los tests usan `:memory:`.
   - Los componentes se desactivan (`activo = 0`), nunca se borran; un equipo base con una pieza inactiva se oculta. Los pedidos copian nombre y precio al comprar.
-- **Frontend:** Angular 22 como SPA, sin SSR. Usa signals, `httpResource`, `@Service()` y Signal Forms en el checkout. Proxy `/api` → `127.0.0.1:3000`. El estado del configurador vive en `ConfiguratorStore` (persistido en localStorage) y la conversación en `AdvisorStore`.
+- **Frontend:** Angular 22 como SPA, sin SSR. Usa signals, `httpResource`, `@Service()` y Signal Forms en todos los formularios. La sesión vive en `AuthStore` (lee `/api/auth/me` al arrancar), con los guards `requireUser` y `requireAdmin`; en un guard, `inject()` va antes del primer `await`. Proxy `/api` → `127.0.0.1:3000`. El estado del configurador vive en `ConfiguratorStore` (persistido en localStorage) y la conversación en `AdvisorStore`.
 - **Estilo visual inspirado en el layout de nzxt.com:** hero redondeado rotativo con 3 diapositivas (asesor, compatibilidad, equipos), acento violeta `#7c3aed`, Montserrat, botones píldora, tarjetas grises redondeadas y cabecera negra.
   - Copy, colores e ilustraciones son propios; nunca usar assets ni textos de NZXT.
   - Las torres son un SVG original ([src/app/shared/tower-art.ts](src/app/shared/tower-art.ts)) hasta tener fotografía con derechos de uso.
@@ -98,9 +105,9 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
 ## Pendiente
 
 1. Seguir afinando el asesor con conversaciones reales (respuestas aún algo largas).
-2. Evaluación del asesor (OE5): casos de prueba (datos completos, datos faltantes, presupuesto insuficiente, cambio incompatible, fuera de alcance) y una rúbrica.
-3. Fotografía real de producto para el hero y las tarjetas.
-4. Fases B (cuentas y roles: compra como invitado, boleta/factura con RUC, sin recuperación de contraseña; roles cliente y administrador), C (panel de administración del catálogo) y D (comparador). La fase A (base de datos) ya está hecha.
+2. Fotografía real de producto para el hero y las tarjetas.
+3. En Render: agregar `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+4. Informe: actualizar el capítulo 10 («pendiente para la semana 13» ya está hecho) y los casos de prueba de las funciones nuevas.
 
 ## Verificación visual
 

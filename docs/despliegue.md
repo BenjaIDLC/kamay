@@ -75,6 +75,7 @@ Estas son **todas** las variables que usa el código (`backend/server.mts` y `ba
 | `OPENAI_API_KEY` | Para el chat | `sk-...` en `.env` | `sk-...` (secreto) | Autenticación con OpenAI. Sin ella, todo funciona salvo el asesor, que muestra un error recuperable |
 | `ADVISOR_SECRET` | En la nube, sí | Sin definir (se genera una al arrancar) | Cadena aleatoria larga (secreto) | Firma las respuestas del asesor para detectar historiales falsificados. Si no se fija, cada reinicio genera otra clave y las conversaciones abiertas dejan de validarse; en el plan Free la API se reinicia con frecuencia |
 | `OPENAI_MODEL` | No | `gpt-5-mini` | `gpt-5-mini` | Modelo del asesor |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Para administrar | En `.env` | Correo y contraseña (secreto) | Crean la cuenta de administrador al arrancar. Sin ellas no hay quien gestione el catálogo ni los pedidos. Como la base se reinicia al redeployar, la cuenta se vuelve a crear en cada arranque |
 | `PORT` | No | `3000` | La define Render | Puerto en el que escucha la API |
 | `DB_FILE` | No | `data/kamay.db` | `data/kamay.db` o `/var/data/kamay.db` (ver 3.3) | Ruta del archivo SQLite |
 | `ADVISOR_DEBUG` | No | `1` para depurar | Sin definir | Registra en consola las herramientas que llama el modelo |
@@ -99,7 +100,7 @@ No se migra a PostgreSQL ni a Supabase. El acceso a datos usa la API síncrona d
 | 4 | Crear `.github/workflows/ci.yml` (sección 6) | `.github/` | Ejecutar los tests en cada push |
 | 5 | Limitar las peticiones a `/api/advice` (p. ej. 20 cada 10 min por IP) y llamar a `app.set('trust proxy', true)` | `backend/server.mts` | Cada mensaje del chat cuesta dinero; una URL pública sin límite se puede abusar |
 
-Hay otro riesgo **conocido y aceptado**. Sin cuentas de usuario (fase B), `GET /api/orders` muestra todos los pedidos y `POST /api/orders/:id/advance` lo puede invocar cualquiera. En producción solo deben usarse datos de prueba, nunca datos reales de clientes.
+Con las cuentas y roles, listar pedidos, avanzar etapas, exportar el Excel y gestionar el catálogo exigen la sesión del administrador. Aun así, en el plan Free la base se pierde al redeployar (usuarios y pedidos incluidos): en producción solo deben usarse datos de prueba, nunca datos reales de clientes.
 
 ## 5. Paso a paso
 
@@ -112,7 +113,7 @@ Hay otro riesgo **conocido y aceptado**. Sin cuentas de usuario (fase B), `GET /
    - **Start Command:** `node dist/api/server.mjs`
    - **Health Check Path:** `/api/catalog`
    - **Instance Type:** Free
-3. En *Environment*, cargar `OPENAI_API_KEY`, `ADVISOR_SECRET` (generada con `openssl rand -hex 32`), `OPENAI_MODEL=gpt-5-mini` y `NODE_VERSION=24`.
+3. En *Environment*, cargar `OPENAI_API_KEY`, `ADVISOR_SECRET` (generada con `openssl rand -hex 32`), `OPENAI_MODEL=gpt-5-mini`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `NODE_VERSION=24`.
 4. En *Settings → Auto-Deploy*, elegir **After CI Checks Pass**: Render solo despliega si la CI de GitHub pasó.
 5. Desplegar y anotar la URL (`https://<servicio>.onrender.com`).
 

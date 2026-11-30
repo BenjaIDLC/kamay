@@ -6,6 +6,7 @@
     "api:start": "npm run api:build && node --env-file-if-exists=.env dist/api/server.mjs",
     "api:test": "npm run api:build && node --test backend/api.test.mjs",
     "api:test:live": "npm run api:build && node --env-file=.env --test backend/advice.live.test.mjs",
+    "api:eval": "npm run api:build && node --env-file-if-exists=.env backend/advisor.eval.mjs",
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
