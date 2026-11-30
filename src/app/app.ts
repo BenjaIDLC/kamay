@@ -17,6 +17,7 @@ import { AuthStore } from './core/auth-store';
             <li><a routerLink="/configurador" routerLinkActive="is-active" ariaCurrentWhenActive="page">Armar</a></li>
             @if (auth.isAdmin()) {
               <li><a routerLink="/pedidos" routerLinkActive="is-active" ariaCurrentWhenActive="page">Pedidos</a></li>
+              <li><a routerLink="/admin/catalogo" routerLinkActive="is-active" ariaCurrentWhenActive="page">Catálogo</a></li>
             }
             @if (auth.user()) {
               <li><a routerLink="/cuenta" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mi cuenta</a></li>

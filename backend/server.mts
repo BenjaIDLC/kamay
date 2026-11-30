@@ -6,7 +6,7 @@ import express from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { categories, categoryNames } from './catalog.mjs';
-import { catalog, CatalogRepository, useCatalog } from './catalog-repository.mjs';
+import { catalog, CatalogRepository, categorySpecs, useCatalog } from './catalog-repository.mjs';
 import { openDatabase } from './db.mjs';
 import { InputError, parseConfiguration, validateConfiguration } from './compatibility.mjs';
 import { advise, AdvisorError, verifyHistory, type Message } from './advisor.mjs';
@@ -93,7 +93,7 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
   app.post('/api/orders', (req, res) => { res.status(201).json(orders.create(req.body, user(res))); });
   app.post('/api/orders/:id/advance', requireAdmin, (req, res) => { res.json(orders.advance(String(req.params['id']))); });
 
-  app.get('/api/admin/components', requireAdmin, (_req, res) => { res.json({ components: catalogRepository.adminComponents() }); });
+  app.get('/api/admin/components', requireAdmin, (_req, res) => { res.json({ components: catalogRepository.adminComponents(), categorySpecs }); });
   app.post('/api/admin/components', requireAdmin, (req, res) => { res.status(201).json(catalogRepository.saveComponent(req.body)); });
   app.put('/api/admin/components/:id', requireAdmin, (req, res) => { res.json(catalogRepository.saveComponent(req.body, String(req.params['id']))); });
   app.put('/api/admin/components/:id/active', requireAdmin, (req, res) => {

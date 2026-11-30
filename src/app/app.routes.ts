@@ -13,6 +13,7 @@ export const routes: Routes = [
   { path: 'ingresar', title: 'Ingresar · Kamay', loadComponent: () => import('./pages/login') },
   { path: 'registro', title: 'Crear cuenta · Kamay', loadComponent: () => import('./pages/register') },
   { path: 'cuenta', title: 'Mi cuenta · Kamay', canActivate: [requireUser], loadComponent: () => import('./pages/account') },
+  { path: 'admin/catalogo', title: 'Catálogo (administración) · Kamay', canActivate: [requireAdmin], loadComponent: () => import('./pages/admin-catalog') },
   { path: 'privacidad', title: 'Política de privacidad · Kamay', loadComponent: () => import('./pages/privacy') },
   { path: '**', redirectTo: '' },
 ];

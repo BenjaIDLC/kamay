@@ -95,6 +95,9 @@ export interface Invoice {
   businessName: string | null;
 }
 
+/** Especificaciones que pide cada categoría; las `required` las usa el motor de compatibilidad. */
+export type CategorySpecs = Record<Category, { required: string[]; optional: string[] }>;
+
 /** Componente en la vista del administrador: incluye los desactivados. */
 export interface AdminPart extends Part {
   active: boolean;
