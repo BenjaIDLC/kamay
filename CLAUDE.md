@@ -40,23 +40,22 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
 - Una versión anterior de la presentación prometía más de lo que hace el MVP: base de datos MySQL de 19 tablas, 7 herramientas, usuarios, postventa y evaluación con 30–50 escenarios. Distinguir siempre lo **diseñado** de lo **implementado**.
 - Por verificar: costo real por mensaje (panel de uso de OpenAI) y si el repo de GitHub se hace público.
 
-## Informe APF3 (en curso)
+## Informe final (en curso)
 
-- Consigna: Avance de Proyecto Final 3, semana 12, de un curso que pide Java (MVC, TDD, DAO, SOLID, Guava/POI/Commons/Logback). Acordado con el usuario: no aplica Java ni librerías Java, y no se fuerza ninguna arquitectura; se documenta lo que existe.
-- Enfoque: "construcción hacia atrás" de la planificación a partir del repo. El informe anterior (MySQL de 19 tablas, 7 herramientas, Claude API, 46 RF/25 RNF) prometía más; se reescribe para que coincida con el código, sin columnas de estado ni "prioridad MVP": lo que sobra se borra.
-- Se sigue la numeración del informe original (8 Inicio, 9 Planificación, 9.4 Datos…), sección por sección, en formato "lo que teníamos → lo que hay → lo que sugiero". Las secciones sin cambios se copian del Word.
-- Requerimientos: 26 RF y 18 RNF reescritos sobre el producto, más RF-27 a 33 que el usuario quiere recuperar (cuentas y roles cliente/administrador, perfil con RUC, comparador de hasta 3 componentes, CRUD de catálogo). Decidido: compra como invitado, boleta o factura (con RUC), sin recuperación de contraseña, y solo los roles cliente y administrador.
-- La evaluación del asesor (OE5, RNF-19) está hecha: `npm run api:eval` ([backend/advisor.eval.mjs](backend/advisor.eval.mjs)) corre 20 casos con el modelo real y una rúbrica automática, y escribe [docs/informe/evaluacion-asesor.md](docs/informe/evaluacion-asesor.md). En la 1.ª corrida (30/11/2026, gpt-5-mini) se cumplieron las 4 metas, todas al 100 %. Fallas de calidad que la rúbrica no detecta y que el usuario aceptó: con presupuesto muy bajo propone el equipo base completo (p. ej. S/ 9120 para S/ 3000), llama «recomendada» una configuración que el motor no recomienda, no reconoce «Kamay Arena» al buscar en el catálogo y muestra `render_cpu` (DEF-07). Es una sola corrida y el modelo no es determinista.
-- Base de datos: SQLite en lugar de MongoDB (sin servidor, funciona sin internet y es coherente con el diseño relacional evaluado antes). Fase A implementada: 13 tablas, specs como columnas, y los pedidos de prueba de `orders.json` se descartaron. Puntos 1–9 y 11 del informe aprobados.
-- Mediciones del RNF-01 (build de producción con gzip): validación en la API con p95 de 6 ms; cambio de pieza hasta ver el resultado, ~70 ms; páginas en ~0,3 s sin limitar la red y ~2,3 s con 4G lento + CPU 4x.
-- TSDoc en `backend/` y `src/app/core/`; `npm run docs` genera la documentación con TypeDoc en `dist/docs`.
-- Informe redactado en un documento de Claude (https://claude.ai/artifact/QSqBgctzST3ZG1PKfTEcKX) y exportado a Word como `avance3-informe.docx`, que no se versiona (Arial 12, interlineado 1,5, A4; se regenera exportando y aplicando el mismo formato). Tiene carátula, secciones 1 a 9.4 y el capítulo 10; las secciones sin cambios llevan una nota «[Se mantiene del Avance 2]» para pegarlas del Word anterior. RNF finales: 21 (RNF-10 contraseñas, RNF-11 roles, RNF-19 evaluación). El 06/11/2026 se completaron todas las secciones que decían «[Se mantiene del Avance 2]»:
-  - **Del Avance 2** (texto que pegó el usuario), ajustado al proyecto real: introducción, antecedentes, planteamiento, justificación, marco teórico, 8.1 y 8.3.2. Se corrigieron 3 herramientas (no 7), OpenAI (no Anthropic), sin stock, y el libro de reclamaciones y el registro de usuarios fuera de alcance.
-  - **Redactado por Claude:** hitos del acta (Tabla 8.5), 9.2.3 costos (S/ 15 380, S/ 716 de desembolso; desglose propuesto), 9.2.4 calidad, 9.2.5 roles y RACI (confirmados por el usuario: Benjamin jefe de proyecto y backend, Airton backend, Diego frontend), 9.2.6 comunicaciones, 9.2.8 adquisiciones, riesgos R16 (inyección de prompts) y R17 (API sin autenticación), y 9.3 con 4 capturas (Figuras 9.3 a 9.6) y un BPMN (Figura 9.7).
-  - Tablas renumeradas: capítulo 8 hasta la 8.7 y capítulo 9 hasta la 9.13.
-  - Se descartó el documento del compañero («Documentacion-Integrador.docx»), con 10 RF y 5 RNF y funciones que no existen; se mantienen nuestros 33 RF y 21 RNF.
-  - Se agregó el capítulo 11, Pruebas de software (11.1, con las Tablas 11.1 y 11.2), que resume el informe de pruebas. El usuario pidió solo el 11: de la plantilla final (12 despliegue, 13 monitoreo, 14 a 17, anexos 19.x) no se agrega nada por ahora.
-  - Faltan las referencias de los capítulos 3 y 7 (el usuario las tiene; agregar también OpenAI 2026 y OWASP 2025), 9.5 (registro de cambios), los anexos (matriz de trazabilidad) y volver a exportar a Word.
+- Documento de Claude: https://claude.ai/artifact/QSqBgctzST3ZG1PKfTEcKX (pestaña «Kamay · Informe final»; el título visible aún dice «Avance 3» y solo se cambia a mano en claude.ai). El usuario también lo edita: leer siempre la versión actual antes de editar. Se exporta a Word (Arial 12, interlineado 1,5, A4, con carátula); los `.docx` no se versionan.
+- Sigue la tabla de contenidos oficial del curso, capítulos 1 a 19, sin los «20 Anexos» y «21 Referencias» repetidos de la plantilla. El curso pide Java (MVC, DAO, TDD, SOLID, Maven, Apache POI, Bizagi); acordado: no se usa Java y se documenta el equivalente real (repositorio en lugar de DAO, componentes/stores en lugar de MVC, npm en lugar de Maven, ExcelJS en lugar de POI, BPMN dibujado en SVG). Distinguir siempre lo implementado de lo diseñado.
+- Construcción hacia atrás: el Avance 2 prometía más (MySQL de 19 tablas, 7 herramientas, Anthropic, 46 RF/25 RNF); el informe se reescribió para coincidir con el código. Los cambios están en el Anexo 19.7.
+- Requerimientos: 33 RF (todos implementados al 30/11/2026, fases B, C y D incluidas) y 21 RNF, más RNF-22 a 24 de seguridad del asesor. Decidido: compra como invitado, boleta o factura con RUC, sin recuperación de contraseña, roles cliente y administrador.
+- Estructura, según el plan de anexos aprobado (APA 7: el cuerpo lleva resúmenes y una referencia «ver Anexo 19.x»; lo extenso va a anexos):
+  - 9: planificación (9.2.1.1 a 9.2.1.3, 9.2.2.1 y 9.2.2.2; 9.4 con diagramas ER, lógico y de clases).
+  - 10: arquitectura del software (10.1 capas, flujos, repositorio, presentación, pruebas, SOLID y seguridad; 10.2 código; 10.3 npm; 10.4 patrones; 10.5 librerías; 10.6 Git y GitHub Actions; 10.7 reporte en Excel).
+  - 11 pruebas (dos rondas: 4/11 y 30/11); 12 despliegue; 13 monitoreo; 14 cronograma ejecutado; 15 presupuesto ejecutado; 16 conclusiones (una por OE); 17 recomendaciones; 18 bibliografía; 19 anexos.
+  - Anexos 19.1 a 19.6 de la plantilla (casos de uso, secuencia, código, script de la BD, manual de usuario con capturas y manual técnico) y 19.7 a 19.20 con lo que salió del cuerpo: registro de cambios, RF/RNF completos, diccionario de la EDT, actividades, presupuesto detallado, RACI, riesgos, pantallas, diccionario de datos, casos CP-01 a CP-24, seguridad del asesor, evaluación del asesor (RNF-19), verificación de los RNF con AXE y matriz de trazabilidad.
+  - Tablas y figuras se numeran por capítulo (Tabla 9.1…); en los anexos, Tabla 19.1… y Figura 19.1…. Al mover o agregar una tabla, renumerar las siguientes y sus referencias en el texto.
+- Fuentes de datos del informe: [docs/despliegue.md](docs/despliegue.md), [docs/informe/informe-pruebas.md](docs/informe/informe-pruebas.md) (ronda 1), [docs/informe/pruebas-funciones-nuevas.md](docs/informe/pruebas-funciones-nuevas.md) (ronda 2: CP-13 a CP-24, AXE y verificación de los RNF) y [docs/informe/evaluacion-asesor.md](docs/informe/evaluacion-asesor.md) (RNF-19). No inventar datos que no estén ahí o en el código.
+- Evaluación del asesor (RNF-19): `npm run api:eval` ([backend/advisor.eval.mjs](backend/advisor.eval.mjs)), 20 casos con el modelo real y rúbrica automática; el 30/11/2026 cumplió las 4 metas al 100 %. Fallas de calidad que la rúbrica no detecta y que el usuario aceptó: con presupuesto muy bajo propone el equipo base completo, llama «recomendada» una configuración que el motor no recomienda, no reconoce «Kamay Arena» y muestra `render_cpu` (DEF-07). Es una sola corrida y el modelo no es determinista.
+- Bibliografía (cap. 18): la original se perdió y se reconstruyó desde las citas del texto, en APA 7, verificando en la web las no clásicas (44 entradas). Tou et al. se cita como 2026 porque las cifras son de la versión 2 en arXiv. Pendientes: El Comercio (2025) e Infobae (2026) no se encontraron (quedan «por confirmar»; alternativas: Forbes Perú y Revista Economía); la tesis de De La Cruz Apari y Mere Jiménez figura en la U. Autónoma de Ica, pero otra fuente la ubica en la UNSLG; el orden de autores de Vilca Castro et al. no se confirmó.
+- Otros pendientes del informe: montos «por confirmar» del capítulo 15 (gasto real en OpenAI, horas, internet, impresión), fechas de cada semana del ciclo para el capítulo 14 y exportar de nuevo a Word.
 
 ## Informe de pruebas (semana 13)
 
@@ -82,7 +81,8 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
 ## Despliegue
 
 - Plan en [docs/despliegue.md](docs/despliegue.md). Reemplaza un borrador de un compañero que proponía Supabase/PostgreSQL, variables que el código no lee (`DATABASE_URL`, `CORS_ORIGIN`, `API_BASE_URL`), un entorno de staging y Docker.
-- Decidido: Vercel (SPA, con `vercel.json` que reenvía `/api/*` a Render, así que no hace falta CORS) + Render Free (API con SQLite; los pedidos se pierden al redeployar) + GitHub Actions (`api:test` + `build`), con Render en "After CI Checks Pass".
+- Decidido: Vercel (SPA, con `vercel.json` que reenvía `/api/*` a Render, así que no hace falta CORS) + Render Free (API con SQLite; los pedidos y las cuentas se pierden al redeployar o reiniciar) + GitHub Actions (`api:test` + `build`), con Render en "After CI Checks Pass".
+- En línea: https://kamay-rouge.vercel.app y https://kamay-api.onrender.com (servicio `kamay-api`, Free, Oregón). El 30/11/2026 se desplegó a mano el commit `9ea47de`, porque Render no había desplegado solo los commits de ese día. Configuración real distinta del plan: despliega con cada commit (no "After CI Checks Pass") y no tiene Health Check Path; ambas se cambian a mano en el panel.
 - Hechos los 5 cambios: la API escucha en `0.0.0.0`, `engines` en `package.json`, `vercel.json` (apunta a `https://kamay-api.onrender.com`; cambiarlo si el nombre del servicio es otro), `.github/workflows/ci.yml` y un rate limit en memoria en `/api/advice` (20 cada 10 min por IP, responde 429).
 
 ## Decisiones tomadas (no revertir sin consultar)
@@ -106,8 +106,8 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
 
 1. Seguir afinando el asesor con conversaciones reales (respuestas aún algo largas).
 2. Fotografía real de producto para el hero y las tarjetas.
-3. En Render: agregar `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
-4. Informe: actualizar el capítulo 10 («pendiente para la semana 13» ya está hecho) y los casos de prueba de las funciones nuevas.
+3. En Render: agregar `ADMIN_EMAIL` y `ADMIN_PASSWORD`, activar "After CI Checks Pass" y poner `/api/catalog` como Health Check Path.
+4. Informe final: ver los pendientes en su sección.
 
 ## Verificación visual
 
