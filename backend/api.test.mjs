@@ -315,6 +315,71 @@ test('HTTP: the administrator creates, edits and deactivates components and the 
   assert.equal((await admin.put('/admin/components/nope/active', { active: true })).status, 400);
 }));
 
+test('HTTP: the order receipt downloads as a PDF', () => withServer(async (base, post) => {
+  const invoice = { type: 'factura', ruc: '20123456789', businessName: 'Eva Estudio SAC' };
+  const order = await (await post('/orders', { componentIds: gaming, profileId: 'gaming', customer: { name: 'Eva', email: 'eva@example.com' }, invoice })).json();
+  const response = await fetch(`${base}/orders/${order.id}/receipt.pdf`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/pdf');
+  assert.match(response.headers.get('content-disposition'), new RegExp(`kamay-comprobante-${order.id}\\.pdf`));
+  const pdf = Buffer.from(await response.arrayBuffer());
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  assert.equal((await fetch(`${base}/orders/NOPE/receipt.pdf`)).status, 404);
+}));
+
+test('HTTP: the complaints book registers, answers and prints a sheet', () => withServer(async (base, post, db) => {
+  const sheet = { type: 'reclamo', name: 'Ana Pérez', documentType: 'DNI', documentNumber: '12345678', phone: '987654321',
+    email: 'ana@example.com', address: 'Av. Arequipa 123, Lima', itemType: 'producto', itemDescription: 'Kamay Gaming',
+    amount: 6500, orderCode: 'abc123', detail: 'El equipo llegó sin el cable de poder de la tarjeta gráfica.', request: 'Envío del cable.' };
+  for (const bad of [{ ...sheet, type: 'otro' }, { ...sheet, documentNumber: '123' }, { ...sheet, email: 'no' },
+    { ...sheet, detail: 'corto' }, { ...sheet, minor: true }, { ...sheet, amount: -1 }]) {
+    assert.equal((await post('/complaints', bad)).status, 400, JSON.stringify(bad));
+  }
+  const created = await post('/complaints', sheet);
+  assert.equal(created.status, 201);
+  const { code, token } = await created.json();
+  assert.match(code, /^LR-\d{4}-000001$/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM libro_reclamaciones WHERE token_hash = ?').get(token).n, 0, 'la base no guarda el token');
+  const mine = await (await fetch(`${base}/complaints/${token}`)).json();
+  assert.deepEqual([mine.status, mine.orderCode, mine.guardian], ['pendiente', 'ABC123', null]);
+  assert.equal((await fetch(`${base}/complaints/token-que-no-existe-en-la-base`)).status, 404);
+
+  assert.equal((await fetch(`${base}/admin/complaints`)).status, 401);
+  const admin = session(base);
+  await admin.login();
+  const [listed] = (await (await admin.get('/admin/complaints')).json()).complaints;
+  assert.equal(listed.code, code);
+  assert.equal((await admin.put(`/admin/complaints/${listed.id}/response`, { response: '' })).status, 400);
+  assert.equal((await admin.put('/admin/complaints/999/response', { response: 'Enviamos el cable.' })).status, 404);
+  const answered = await (await admin.put(`/admin/complaints/${listed.id}/response`, { response: 'Enviamos el cable el lunes.' })).json();
+  assert.equal(answered.status, 'respondida');
+  assert.equal((await (await fetch(`${base}/complaints/${token}`)).json()).response, 'Enviamos el cable el lunes.');
+  const pdf = await fetch(`${base}/complaints/${token}/pdf`);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+}));
+
+test('HTTP: the dashboard summarizes sales for the administrator only', () => withServer(async (base, post) => {
+  const customer = { name: 'Ana', email: 'ana@example.com' };
+  const first = await (await post('/orders', { componentIds: gaming, profileId: 'gaming', customer })).json();
+  await post('/orders', { componentIds: gaming, profileId: 'gaming', customer });
+  assert.equal((await fetch(`${base}/admin/dashboard`)).status, 401);
+  const admin = session(base);
+  await admin.login();
+  await admin.post(`/orders/${first.id}/advance`);
+  const dashboard = await (await admin.get('/admin/dashboard')).json();
+  assert.equal(dashboard.orders, 2);
+  assert.equal(dashboard.revenue, first.total * 2);
+  assert.equal(dashboard.averageTicket, first.total);
+  assert.equal(dashboard.inProgress, 2);
+  assert.equal(dashboard.months.length, 6);
+  assert.equal(dashboard.months.at(-1).orders, 2);
+  assert.deepEqual(dashboard.stages.map(stage => stage.orders), [1, 1, 0, 0, 0]);
+  assert.deepEqual(dashboard.profiles, [{ profileId: 'gaming', orders: 2, revenue: first.total * 2 }]);
+  assert.equal(dashboard.categories.length, 8);
+  assert.equal(dashboard.topProducts[0].units, 2);
+}));
+
 test('advisor runs tools against the real catalog and returns the validated proposal', async () => {
   process.env.OPENAI_API_KEY = 'test';
   const bodies = [];

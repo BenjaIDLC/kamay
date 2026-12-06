@@ -2,6 +2,7 @@ import { CurrencyPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { disabled, form, FormField, FormRoot, max, maxLength, min, pattern, required } from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Api, errorMessage, type AdminPart, type Category, type CategorySpecs, type ProfileId } from '../core/api';
 import { CatalogStore } from '../core/catalog-store';
@@ -26,9 +27,10 @@ function emptyDraft(category: Category = 'cpu'): Draft {
 
 @Component({
   selector: 'app-admin-catalog',
-  imports: [CurrencyPipe, FormField, FormRoot],
+  imports: [CurrencyPipe, FormField, FormRoot, RouterLink],
   template: `
     <div class="container page-head">
+      <p class="small"><a routerLink="/admin">← Panel</a></p>
       <h1>Catálogo</h1>
       <p class="lead">Crea, edita y desactiva componentes. El motor de compatibilidad usa los cambios en la siguiente validación; un componente desactivado deja de ofrecerse, y también los equipos base que lo usan.</p>
     </div>

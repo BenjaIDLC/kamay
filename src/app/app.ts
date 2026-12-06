@@ -16,8 +16,7 @@ import { AuthStore } from './core/auth-store';
             <li><a routerLink="/componentes" routerLinkActive="is-active" ariaCurrentWhenActive="page">Componentes</a></li>
             <li><a routerLink="/configurador" routerLinkActive="is-active" ariaCurrentWhenActive="page">Armar</a></li>
             @if (auth.isAdmin()) {
-              <li><a routerLink="/pedidos" routerLinkActive="is-active" ariaCurrentWhenActive="page">Pedidos</a></li>
-              <li><a routerLink="/admin/catalogo" routerLinkActive="is-active" ariaCurrentWhenActive="page">Catálogo</a></li>
+              <li><a routerLink="/admin" routerLinkActive="is-active" ariaCurrentWhenActive="page">Administración</a></li>
             }
             @if (auth.user()) {
               <li><a routerLink="/cuenta" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mi cuenta</a></li>
@@ -36,7 +35,7 @@ import { AuthStore } from './core/auth-store';
       <div class="container site-footer__inner">
         <p><strong>KAMAY</strong> · Proyecto integrador. Prototipo académico.</p>
         <p>Precios referenciales en soles, IGV incluido. El pago, el ensamblaje y la entrega son simulados.</p>
-        <p><a routerLink="/privacidad">Política de privacidad</a></p>
+        <p><a routerLink="/privacidad">Política de privacidad</a> · <a routerLink="/libro-de-reclamaciones">Libro de Reclamaciones</a></p>
       </div>
     </footer>
   `,

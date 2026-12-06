@@ -14,6 +14,8 @@ import { listBuilds } from './builds.mjs';
 import { NotFoundError, OrderRepository } from './orders.mjs';
 import { ordersWorkbook } from './reports.mjs';
 import { AccountRepository, ForbiddenError, SESSION_DAYS, UnauthorizedError, type User } from './accounts.mjs';
+import { ComplaintRepository, complaintPdf, supplier } from './complaints.mjs';
+import { orderReceiptPdf } from './receipts.mjs';
 
 /** Nombre de la cookie de sesión. */
 const SESSION_COOKIE = 'kamay_session';
@@ -27,6 +29,7 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
   useCatalog(catalogRepository);
   const orders = new OrderRepository(db);
   const accounts = new AccountRepository(db);
+  const complaints = new ComplaintRepository(db);
   const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
   if (ADMIN_EMAIL && ADMIN_PASSWORD) accounts.ensureAdmin(ADMIN_EMAIL, ADMIN_PASSWORD);
   const app = express();
@@ -34,6 +37,7 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
   app.set('trust proxy', true);
   app.use(express.json({ limit: '32kb' }));
   const adviceLimit = rateLimit(20, 10 * 60_000, 'Enviaste demasiados mensajes. Espera unos minutos e inténtalo de nuevo.');
+  const complaintLimit = rateLimit(10, 10 * 60_000, 'Registraste varias hojas seguidas. Espera unos minutos e inténtalo de nuevo.');
   const authLimit = rateLimit(10, 10 * 60_000, 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.');
 
   // Sesión: la cookie httpOnly lleva un token aleatorio; el usuario queda en res.locals.user (o null si es invitado).
@@ -90,6 +94,13 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
       .attachment(`kamay-pedidos-${new Date().toISOString().slice(0, 10)}.xlsx`).send(file);
   });
   app.get('/api/orders/:id', (req, res) => { res.json(orders.get(req.params.id)); });
+  // El comprobante es tan público como el seguimiento: basta conocer el código del pedido.
+  app.get('/api/orders/:id/receipt.pdf', async (req, res) => {
+    const order = orders.get(req.params.id);
+    const profile = order.profileId ? catalog().profiles().find(item => item.id === order.profileId)?.name ?? null : null;
+    res.type('application/pdf').attachment(`kamay-comprobante-${order.id}.pdf`).send(await orderReceiptPdf(order, profile));
+  });
+  app.get('/api/admin/dashboard', requireAdmin, (_req, res) => { res.json(orders.dashboard()); });
   app.post('/api/orders', (req, res) => { res.status(201).json(orders.create(req.body, user(res))); });
   app.post('/api/orders/:id/advance', requireAdmin, (req, res) => { res.json(orders.advance(String(req.params['id']))); });
 
@@ -100,6 +111,24 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
     if (typeof req.body?.active !== 'boolean') throw new InputError('Indica active: true o false.');
     catalogRepository.setActive(String(req.params['id']), req.body.active);
     res.status(204).end();
+  });
+
+  // Libro de Reclamaciones: cualquiera registra una hoja; solo quien tiene el token la consulta, y solo el administrador responde.
+  app.get('/api/complaints/supplier', (_req, res) => { res.json(supplier()); });
+  app.post('/api/complaints', complaintLimit, (req, res) => { res.status(201).json(complaints.create(req.body)); });
+  app.get('/api/complaints/:token', (req, res) => {
+    const complaint = complaints.byToken(req.params.token);
+    if (!complaint) throw new NotFoundError('No encontramos esta hoja de reclamación.');
+    res.json(complaint);
+  });
+  app.get('/api/complaints/:token/pdf', async (req, res) => {
+    const complaint = complaints.byToken(req.params.token);
+    if (!complaint) throw new NotFoundError('No encontramos esta hoja de reclamación.');
+    res.type('application/pdf').attachment(`hoja-reclamacion-${complaint.code}.pdf`).send(await complaintPdf(complaint));
+  });
+  app.get('/api/admin/complaints', requireAdmin, (_req, res) => { res.json({ complaints: complaints.list() }); });
+  app.put('/api/admin/complaints/:id/response', requireAdmin, (req, res) => {
+    res.json(complaints.respond(Number(req.params['id']), req.body));
   });
 
   app.post('/api/advice', adviceLimit, async (req, res) => {

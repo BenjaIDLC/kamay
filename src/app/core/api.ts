@@ -117,6 +117,46 @@ export interface Order {
   history: { stage: Stage; at: string }[];
 }
 
+/** Hoja del Libro de Reclamaciones. */
+export interface Complaint {
+  id: number;
+  code: string;
+  type: 'reclamo' | 'queja';
+  name: string;
+  documentType: 'DNI' | 'CE' | 'Pasaporte';
+  documentNumber: string;
+  phone: string;
+  email: string;
+  address: string;
+  guardian: string | null;
+  itemType: 'producto' | 'servicio';
+  itemDescription: string;
+  amount: number;
+  orderCode: string | null;
+  detail: string;
+  request: string;
+  status: 'pendiente' | 'respondida';
+  response: string | null;
+  createdAt: string;
+  respondedAt: string | null;
+}
+
+export type ComplaintInput = Pick<Complaint, 'type' | 'name' | 'documentType' | 'documentNumber' | 'phone' | 'email' | 'address' |
+  'itemType' | 'itemDescription' | 'amount' | 'detail' | 'request'> & { minor: boolean; guardian: string; orderCode: string };
+
+/** Indicadores del panel del administrador (montos en soles, IGV incluido). */
+export interface Dashboard {
+  orders: number;
+  revenue: number;
+  averageTicket: number;
+  inProgress: number;
+  months: { month: string; orders: number; revenue: number }[];
+  stages: { stage: Stage; orders: number }[];
+  profiles: { profileId: ProfileId | null; orders: number; revenue: number }[];
+  categories: { category: Category; units: number; revenue: number }[];
+  topProducts: { id: string; name: string; units: number; revenue: number }[];
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -209,5 +249,13 @@ export class Api {
 
   setComponentActive(id: string, active: boolean) {
     return this.http.put<void>(`/api/admin/components/${encodeURIComponent(id)}/active`, { active });
+  }
+
+  createComplaint(input: ComplaintInput) {
+    return this.http.post<{ code: string; token: string }>('/api/complaints', input);
+  }
+
+  respondComplaint(id: number, response: string) {
+    return this.http.put<Complaint>(`/api/admin/complaints/${id}/response`, { response });
   }
 }

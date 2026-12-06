@@ -1,15 +1,16 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Part } from '../core/api';
 import { CatalogStore } from '../core/catalog-store';
 import { CompareStore, MAX_COMPARE } from '../core/compare-store';
 import { ConfiguratorStore } from '../core/configurator-store';
+import { BENCHMARK_DATE, benchmarks, benchmarkSource, MIN_SUBMISSIONS } from '../shared/benchmarks';
 import { formatSpec, specLabels, type SpecKey } from '../shared/spec-labels';
 
 @Component({
   selector: 'app-compare',
-  imports: [CurrencyPipe, RouterLink],
+  imports: [CurrencyPipe, DecimalPipe, RouterLink],
   template: `
     <div class="container page-head">
       <h1>Comparar componentes</h1>
@@ -25,6 +26,11 @@ import { formatSpec, specLabels, type SpecKey } from '../shared/spec-labels';
         </div>
       } @else {
         @if (mixed()) { <div class="notice notice--warn" role="status"><p>Solo se comparan componentes de una misma categoría: se muestran los de {{ catalog.categoryName(parts()[0].category) }}.</p></div> }
+        @if (showBenchmark()) {
+          <div class="notice small bench-note">
+            <p><strong>Rendimiento en Blender:</strong> puntaje mediano de Blender Benchmark (más alto es mejor), tomado de resultados públicos de Blender Open Data el {{ benchmarkDate }}. Mide render en Blender, no FPS en juegos, y varía según la versión y el sistema. Solo se muestra con al menos {{ minSubmissions }} resultados.</p>
+          </div>
+        }
         <div class="table-wrap">
           <table [style.--cols]="parts().length">
             <caption class="visually-hidden">Comparación de {{ catalog.categoryName(parts()[0].category) }}</caption>
@@ -46,6 +52,28 @@ import { formatSpec, specLabels, type SpecKey } from '../shared/spec-labels';
                   <td class="price">{{ part.price | currency: 'PEN' : 'symbol-narrow' : '1.0-0' }}@if (part.price === cheapest()) { <span class="badge">Más económico</span> }</td>
                 }
               </tr>
+              @if (showBenchmark()) {
+                <tr class="differs">
+                  <th scope="row">Rendimiento en Blender</th>
+                  @for (part of parts(); track part.id) {
+                    <td>
+                      @if (bench(part.id); as b) {
+                        @if (b.score !== null) {
+                          <span class="score">{{ b.score | number: '1.0-0' }}</span>
+                          @if (b.score === bestScore()) { <span class="badge">Más rápido</span> }
+                          <span class="meter" aria-hidden="true"><span [style.width.%]="(b.score / bestScore()) * 100"></span></span>
+                          <span class="small muted block">{{ b.score / part.price * 1000 | number: '1.0-0' }} puntos por cada S/ 1000 · {{ b.submissions | number }} resultados</span>
+                        } @else {
+                          <span class="small muted block">Sin datos suficientes ({{ b.submissions }} {{ b.submissions === 1 ? 'resultado' : 'resultados' }}).</span>
+                        }
+                        <a class="small" [href]="source(part.id)" target="_blank" rel="noopener">Fuente<span class="visually-hidden">: Blender Open Data, {{ b.device }} (se abre en otra pestaña)</span></a>
+                      } @else {
+                        <span class="small muted block">Sin datos.</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
               @for (row of rows(); track row.label) {
                 <tr [class.differs]="differs(row.values)">
                   <th scope="row">{{ row.label }}</th>
@@ -101,6 +129,11 @@ import { formatSpec, specLabels, type SpecKey } from '../shared/spec-labels';
     .badge { display: inline-block; margin-left: 8px; font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: #5b21b6; vertical-align: middle; }
     tr.differs td, tr.differs th { background: #faf7ff; }
     .col-actions { display: grid; gap: 8px; }
+    .bench-note { margin-bottom: 16px; }
+    .score { font-weight: 900; font-size: 1.25rem; }
+    .block { display: block; }
+    .meter { display: block; height: 8px; margin: 8px 0; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+    .meter span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
     .legend { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
     .swatch { width: 16px; height: 16px; border-radius: 4px; background: #faf7ff; border: 1px solid var(--line-strong); }
   `,
@@ -128,6 +161,16 @@ export default class Compare {
     }
     return rows;
   });
+  protected readonly benchmarkDate = BENCHMARK_DATE;
+  protected readonly minSubmissions = MIN_SUBMISSIONS;
+  protected readonly showBenchmark = computed(() => ['cpu', 'gpu'].includes(this.parts()[0]?.category ?? ''));
+  protected readonly bestScore = computed(() => Math.max(1, ...this.parts().map(part => benchmarks[part.id]?.score ?? 0)));
+  protected bench(id: string) {
+    return benchmarks[id] ?? null;
+  }
+  protected source(id: string) {
+    return benchmarkSource(benchmarks[id]!);
+  }
   protected readonly priceValues = computed(() => this.parts().map(part => String(part.price)));
   protected readonly cheapest = computed(() => Math.min(...this.parts().map(part => part.price)));
   protected readonly useValues = computed(() => this.parts().map(part =>

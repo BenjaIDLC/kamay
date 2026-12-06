@@ -145,3 +145,30 @@ CREATE TABLE IF NOT EXISTS historial_etapa (
   fecha      TEXT NOT NULL,
   UNIQUE (id_pedido, etapa)
 );
+
+-- Libro de Reclamaciones -----------------------------------------------------------------------------------------------
+
+-- Una hoja por reclamo o queja. El consumidor la consulta con un token secreto; aquí solo se guarda su hash.
+CREATE TABLE IF NOT EXISTS libro_reclamaciones (
+  id                 INTEGER PRIMARY KEY,
+  codigo             TEXT NOT NULL UNIQUE,    -- correlativo LR-año-000001
+  token_hash         TEXT NOT NULL UNIQUE,
+  tipo               TEXT NOT NULL CHECK (tipo IN ('reclamo', 'queja')),
+  nombre             TEXT NOT NULL,
+  tipo_documento     TEXT NOT NULL CHECK (tipo_documento IN ('DNI', 'CE', 'Pasaporte')),
+  numero_documento   TEXT NOT NULL,
+  telefono           TEXT NOT NULL,
+  correo             TEXT NOT NULL,
+  direccion          TEXT NOT NULL,
+  apoderado          TEXT,                    -- solo si el consumidor es menor de edad
+  tipo_bien          TEXT NOT NULL CHECK (tipo_bien IN ('producto', 'servicio')),
+  descripcion_bien   TEXT NOT NULL,
+  monto              REAL NOT NULL CHECK (monto >= 0),  -- en soles; lo escribe el consumidor y puede tener céntimos
+  codigo_pedido      TEXT,
+  detalle            TEXT NOT NULL,
+  pedido_consumidor  TEXT NOT NULL,
+  estado             TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'respondida')),
+  respuesta          TEXT,
+  creado_en          TEXT NOT NULL,
+  respondido_en      TEXT
+);

@@ -9,6 +9,7 @@ import { stageNames, type Order } from '../core/api';
   imports: [CurrencyPipe, DatePipe, RouterLink],
   template: `
     <div class="container page-head">
+      <p class="small"><a routerLink="/admin">← Panel</a></p>
       <h1>Pedidos</h1>
       <p class="lead">Vista de gestión para la demostración: abre un pedido para avanzar sus etapas de ensamblaje, control de calidad y entrega.</p>
     </div>

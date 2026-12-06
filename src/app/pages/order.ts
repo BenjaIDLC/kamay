@@ -55,6 +55,8 @@ const stages = Object.keys(stageNames) as Stage[];
               }
             </ul>
             <p class="total">Total {{ o.total | currency: 'PEN' : 'symbol-narrow' : '1.0-0' }}</p>
+            <a class="btn btn--primary btn--block" [href]="'/api/orders/' + o.id + '/receipt.pdf'" download>Descargar {{ o.invoice.type === 'factura' ? 'factura' : 'boleta' }} (PDF)</a>
+            <p class="small muted">¿Algo salió mal? <a routerLink="/libro-de-reclamaciones">Libro de Reclamaciones</a></p>
           </section>
         </div>
       }
@@ -75,6 +77,7 @@ const stages = Object.keys(stageNames) as Stage[];
     .items li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
     .total { font-weight: 900; font-size: 1.25rem; }
     .card .btn { justify-self: start; align-self: flex-start; }
+    .card .btn--block { align-self: stretch; }
   `,
 })
 export default class Order {
