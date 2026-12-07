@@ -33,7 +33,7 @@ Proyecto integrador universitario: tienda de computadoras armadas a medida (Per�
   - Falta reflejarlo en el informe: RF nuevos, capítulo 10, diccionario de datos (14 tablas) y casos de prueba.
 - `npm run api:test` cubre motor, base de datos, API, pedidos, cuentas, roles, catálogo, reporte, comprobante, reclamaciones, panel y asesor con un proveedor simulado (27 tests).
 - `.section` usa `padding-block`: antes anulaba el margen lateral de `.container` cuando iban juntas.
-- OpenAI con créditos cargados: `npm run api:test:live` pasa (conversación de 3 turnos, unos centavos por corrida). Con `ADVISOR_DEBUG=1` se registran las llamadas a herramientas.
+- OpenAI con créditos cargados: `npm run api:test:live` pasa (conversación de 3 turnos, unos centavos por corrida). Con `ADVISOR_DEBUG=1` la consola muestra el recorrido legible de cada mensaje (`trace` en `advisor.mts`): herramientas con su resultado, reglas, total, tiempo y rechazos de historial sin firma; pensado para mostrarlo en la exposición.
 - Asesor: `search_catalog` no filtra por uso (devuelve `suggestedFor`), y el cliente reenvía la última propuesta (`proposal` en `/api/advice`) para que el modelo conozca sus IDs; sin eso, el modelo gastaba las 8 rondas buscando piezas.
 - Reporte en Excel: `GET /api/reports/orders.xlsx` ([backend/reports.mts](backend/reports.mts), con ExcelJS, el equivalente de Apache POI) con hojas Resumen, Pedidos y Detalle; botón «Exportar a Excel» en `/pedidos`. Cubre el punto 10.7 de la plantilla del informe final.
 - Página Equipos rediseñada: 2 tarjetas por fila, tabla con las 8 piezas en orden fijo ("Gráficos integrados" si no hay GPU) y botones a todo el ancho.

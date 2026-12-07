@@ -39,6 +39,43 @@ export function verifyHistory(messages: Message[]) {
 const toolNames = /search_catalog|get_builds|validate_configuration/i;
 const refusal = 'No puedo compartir detalles internos de cómo funciono. ¿Te ayudo a elegir tu computadora? Cuéntame para qué la usarás y tu presupuesto.';
 
+/** Con `ADVISOR_DEBUG=1`, escribe en la consola el recorrido del asesor (mensaje, herramientas, validación y respuesta). */
+export function trace(line: string) {
+  if (process.env['ADVISOR_DEBUG']) console.log(`[asesor] ${line}`);
+}
+
+const soles = (amount: number) => `S/ ${Math.round(amount).toLocaleString('es-PE')}`;
+const statusLabels: Record<string, string> = { valida: 'válida', no_valida: 'no válida', incompleta: 'incompleta', ok: 'ok', advertencia: 'advertencia', bloqueo: 'bloqueo', pendiente: 'pendiente', no_aplica: 'no aplica' };
+
+/** Resume en una línea lo que pidió el modelo a una herramienta y lo que esta le devolvió. */
+function describeCall(name: string | undefined, rawArgs: string | undefined, output: unknown) {
+  const args = (() => { try { return JSON.parse(rawArgs ?? '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const result = output as Record<string, unknown> | unknown[];
+  if (!Array.isArray(result) && typeof result?.['error'] === 'string') return `${name} → error: ${result['error']}`;
+  if (name === 'search_catalog') {
+    return `${name} (categoría ${args['category'] ?? 'todas'}) → ${(result as unknown[]).length} productos del catálogo`;
+  }
+  if (name === 'get_builds') {
+    const builds = (result as { builds: { name: string; total: number; budget: { within: boolean } | null }[] }).builds;
+    const filters = `uso ${args['profileId'] ?? 'cualquiera'}, presupuesto ${typeof args['budget'] === 'number' ? soles(args['budget']) : 'sin indicar'}`;
+    const list = builds.map(build => `${build.name} ${soles(build.total)}${build.budget ? (build.budget.within ? ' (cabe)' : ' (no cabe)') : ''}`).join('; ');
+    return `${name} (${filters}) → ${builds.length} equipo(s) base${list ? `: ${list}` : ''}`;
+  }
+  if (name === 'validate_configuration') {
+    const validation = result as { status: string; total: number; recommended: boolean; checks: { name: string; status: string }[];
+      budget: { difference: number } | null; parts: { name: string }[] };
+    const counts = new Map<string, number>();
+    for (const check of validation.checks) counts.set(check.status, (counts.get(check.status) ?? 0) + 1);
+    const rules = [...counts].map(([status, count]) => `${count} ${statusLabels[status] ?? status}`).join(', ');
+    const issues = validation.checks.filter(check => check.status === 'advertencia' || check.status === 'bloqueo')
+      .map(check => `${check.name}: ${statusLabels[check.status]}`).join('; ');
+    const budget = validation.budget ? ` (${validation.budget.difference >= 0 ? 'sobran' : 'faltan'} ${soles(Math.abs(validation.budget.difference))})` : '';
+    return `${name} (${validation.parts.length} piezas) → ${statusLabels[validation.status] ?? validation.status} · ${validation.checks.length} reglas: ${rules}` +
+      `${issues ? ` [${issues}]` : ''} · total ${soles(validation.total)}${budget}${validation.recommended ? ' · recomendada' : ''}`;
+  }
+  return `${name} → herramienta no disponible`;
+}
+
 const instructions = `Eres el asesor técnico de Kamay, una tienda peruana de computadoras armadas a medida.
 Responde en español, breve y claro, como un vendedor experto y honesto. Escribe texto plano sin Markdown
 (sin asteriscos ni almohadillas); para listas usa líneas que empiecen con guion.
@@ -148,6 +185,24 @@ function describeContext(context: AdviceContext | null) {
  * @throws {@link AdvisorError} sin clave, sin créditos, por error del proveedor o si no termina en 8 rondas.
  */
 export async function advise(messages: Message[], context: AdviceContext | null = null, request: typeof fetch = fetch) {
+  const started = performance.now();
+  const last = messages.at(-1)?.content ?? '';
+  trace(`▶ mensaje: "${last.length > 100 ? `${last.slice(0, 100)}…` : last}"`);
+  if (context?.configuration?.componentIds.length) trace(`  contexto: el configurador tiene ${context.configuration.componentIds.length} piezas abiertas`);
+  if (context?.proposal?.componentIds.length) trace(`  contexto: se reenvía la última propuesta (${context.proposal.componentIds.length} piezas)`);
+  try {
+    const result = await converse(messages, context, request);
+    const seconds = ((performance.now() - started) / 1000).toFixed(1).replace('.', ',');
+    trace(`◀ respuesta en ${seconds} s · ${result.rounds} ronda(s) con herramientas · firmada con HMAC${result.proposal ? ` · propuesta de ${result.proposal.componentIds.length} piezas` : ''}`);
+    const { rounds: _, ...response } = result;
+    return response;
+  } catch (error) {
+    if (error instanceof AdvisorError) trace(`✖ ${error.status}: ${error.message}`);
+    throw error;
+  }
+}
+
+async function converse(messages: Message[], context: AdviceContext | null, request: typeof fetch) {
   const key = process.env['OPENAI_API_KEY'];
   if (!key?.trim()) throw new AdvisorError(503, 'El asesor no está configurado: falta OPENAI_API_KEY en el servidor.');
   const input: unknown[] = messages.map(({ role, content }) => ({ role, content }));
@@ -187,11 +242,12 @@ export async function advise(messages: Message[], context: AdviceContext | null 
       if (!reply) throw new AdvisorError(502, 'La IA no devolvió una respuesta. Puedes reintentar.');
       // Last line of defense: never show tool names even if the model is talked into it.
       const safe = toolNames.test(reply) ? refusal : reply;
-      return { reply: safe, proposal, signature: signReply(safe) };
+      if (safe !== reply) trace('  ⚠ la respuesta mencionaba una herramienta interna: el filtro de seguridad la reemplazó');
+      return { reply: safe, proposal, signature: signReply(safe), rounds: turn };
     }
     for (const call of calls) {
-      if (process.env['ADVISOR_DEBUG']) console.log(`[asesor] ronda ${turn + 1}: ${call.name} ${call.arguments}`);
       const result = runTool(call.name, call.arguments);
+      trace(`  ronda ${turn + 1} · ${describeCall(call.name, call.arguments, result.output)}`);
       if (result.proposal) proposal = result.proposal;
       input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(result.output) });
     }

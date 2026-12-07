@@ -78,7 +78,7 @@ Estas son **todas** las variables que usa el código (`backend/server.mts` y `ba
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Para administrar | En `.env` | Correo y contraseña (secreto) | Crean la cuenta de administrador al arrancar. Sin ellas no hay quien gestione el catálogo ni los pedidos. Como la base se reinicia al redeployar, la cuenta se vuelve a crear en cada arranque |
 | `PORT` | No | `3000` | La define Render | Puerto en el que escucha la API |
 | `DB_FILE` | No | `data/kamay.db` | `data/kamay.db` o `/var/data/kamay.db` (ver 3.3) | Ruta del archivo SQLite |
-| `ADVISOR_DEBUG` | No | `1` para depurar | Sin definir | Registra en consola las herramientas que llama el modelo |
+| `ADVISOR_DEBUG` | No | `1` para depurar | Sin definir | Registra en consola el recorrido del asesor: mensaje, cada herramienta con su resultado, la validación (reglas y total) y el tiempo de respuesta |
 | `NODE_VERSION` | No | — | `24` | Versión de Node que instala Render |
 
 ### 3.3 Persistencia de la base de datos

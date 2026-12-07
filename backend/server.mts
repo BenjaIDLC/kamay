@@ -9,7 +9,7 @@ import { categories, categoryNames } from './catalog.mjs';
 import { catalog, CatalogRepository, categorySpecs, useCatalog } from './catalog-repository.mjs';
 import { openDatabase } from './db.mjs';
 import { InputError, parseConfiguration, validateConfiguration } from './compatibility.mjs';
-import { advise, AdvisorError, verifyHistory, type Message } from './advisor.mjs';
+import { advise, AdvisorError, trace, verifyHistory, type Message } from './advisor.mjs';
 import { listBuilds } from './builds.mjs';
 import { NotFoundError, OrderRepository } from './orders.mjs';
 import { ordersWorkbook } from './reports.mjs';
@@ -141,6 +141,7 @@ export function createApp(db: DatabaseSync = openDatabase(process.env['DB_FILE']
       return;
     }
     if (!verifyHistory(messages as Message[])) {
+      trace('✖ 400: el historial trae una respuesta del asesor sin firma válida (posible historial falsificado)');
       res.status(400).json({ error: 'No pudimos verificar la conversación. Empieza una nueva.' });
       return;
     }
